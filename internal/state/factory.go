@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"time"
 
 	"github.com/dibbla-agents/sdk-go/internal/basefunction"
 	"github.com/dibbla-agents/sdk-go/internal/communication"
@@ -46,6 +47,8 @@ func NewGlobalStateWithMode(config CommunicationConfig) (*GlobalState, error) {
 		ExecutionState:           maps.NewSafeFunctionMap[string, any](),
 		CapabilityCancelFuncs:    maps.NewSafeFunctionMap[string, context.CancelFunc](),
 		CancelledCapabilityCalls: maps.NewSafeFunctionMap[string, struct{}](),
+		RunCancelFuncs:           maps.NewSafeFunctionMap[string, context.CancelFunc](),
+		CancelledRuns:            maps.NewSafeFunctionMap[string, time.Time](),
 	}
 
 	var err error

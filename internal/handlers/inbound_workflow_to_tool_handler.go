@@ -21,7 +21,19 @@ func HandleIncomingWorkflow(gs *state.GlobalState) {
 			sendErrorEvent(gs, fs, "Function not found")
 			return
 		}
-		outputs, err := function.Execute(message.Payload, message)
+		ctx, done, ok := startRunCall(gs, message)
+		if !ok {
+			log.Printf("Run %s was stopped: dropping function request %s", message.Run, message.Function)
+			return
+		}
+		defer done()
+		outputs, err := function.Execute(ctx, message.Payload, message)
+		if ctx.Err() != nil {
+			// The run was stopped while the handler ran. The engine discards
+			// anything sent for a cancelled run, so send nothing.
+			log.Printf("Run %s was stopped: dropping result of %s", message.Run, message.Function)
+			return
+		}
 		if err != nil {
 			sendErrorEvent(gs, fs, fmt.Sprintf("Function execution failed: %v", err))
 			return
@@ -113,6 +125,12 @@ func HandleIncomingWorkflow(gs *state.GlobalState) {
 		gs.CancelledCapabilityCalls.Store(message.CorrelationID, struct{}{})
 	})
 
+	// Run stopped (DIB-2065): cancel the run's in-flight function calls.
+	// Registered DIRECT so it is not queued behind the work it cancels.
+	gs.Dispatcher.RegisterDirect(types.EventCancelRun, func(message *types.EventMessage) {
+		cancelRun(gs, message.Run)
+	})
+
 	// Catalog pre-sync (DIB-152): a one-way push of the full stub set before
 	// the first query. This SDK version keeps providers stateless (per-query
 	// stubs are always sent), so the catalog is accepted and ignored — logged
@@ -171,6 +189,7 @@ func isWorkflowOptionalEvent(event string) bool {
 		types.EventCapabilityProviderRequest,
 		types.EventCapabilityProviderCancel,
 		types.EventCapabilityCatalog,
+		types.EventCancelRun,
 		types.EventJobTrigger,
 		types.EventJobCancel:
 		return true

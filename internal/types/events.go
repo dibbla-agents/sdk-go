@@ -70,6 +70,10 @@ const (
 	// in-flight handler's context; handlers that ignore their context simply
 	// run to completion as before.
 	EventCapabilityProviderCancel = "capability_provider_cancel"
+	// EventCancelRun is the engine's broadcast that a run was stopped or
+	// aborted (DIB-2065): every in-flight function call of that run has its
+	// context cancelled, and calls of it not yet started are dropped.
+	EventCancelRun = "cancel_run"
 
 	// OAuth events - Request access tokens for external services (Google, Microsoft, GitHub)
 	EventOAuthTokenRequest   = "oauth_token_request"

@@ -71,7 +71,7 @@ func NewFunction(gs *state.GlobalState) basefunction.FunctionInterface {
 		FUNCTION_NAME,
 		FUNCTION_VERSION,
 		FUNCTION_DESCRIPTION,
-		func(inputs Inputs, eventState *types.EventMessage) (Outputs, error) {
+		func(_ context.Context, inputs Inputs, eventState *types.EventMessage) (Outputs, error) {
 			return handler(inputs, eventState, gs)
 		},
 		[]string{"example", "store", "chat"},

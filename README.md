@@ -287,6 +287,42 @@ decision — reading on their behalf may be fine where writing is not — so che
 `IsWorkflowRunForUser()` explicitly rather than treating any populated
 `Caller` as a user.
 
+### Stopping a Workflow Run
+
+When a workflow run is stopped (Stop in the console, the API, or the run
+failing), the platform tells every worker. The SDK then:
+
+- cancels the `ctx` of every call of that run that is still running, for
+  functions built with `WithContextHandler`;
+- skips calls of that run that were queued but had not started;
+- sends no result or error for any call of that run, because the run no
+  longer reads them.
+
+Go cannot stop a function from outside. The handler stops only if it uses
+`ctx`: pass it to anything that takes a `context.Context`, and return
+`ctx.Err()` when a wait or loop sees it is done. Anything the handler already
+wrote or sent stays done.
+
+```go
+fn := sdk.NewSimpleFunction[Input, Output]("fetch", "1.0.0", "").
+    WithContextHandler(func(ctx context.Context, in Input) (Output, error) {
+        req, err := http.NewRequestWithContext(ctx, http.MethodGet, in.URL, nil)
+        if err != nil {
+            return Output{}, err
+        }
+        resp, err := http.DefaultClient.Do(req) // returns when the run is stopped
+        if err != nil {
+            return Output{}, err
+        }
+        defer resp.Body.Close()
+        // ...
+    })
+```
+
+Functions set with `WithHandler` (simple or advanced) get no context. They
+always run to completion after a stop, and their result is discarded. Workers
+on SDK versions before this one ignore the stop.
+
 ### Long-Running Jobs
 
 For long-running background tasks that need progress reporting and task tracking, use the Jobs subpackage. Jobs run asynchronously and can report progress, log messages, and track individual tasks.
