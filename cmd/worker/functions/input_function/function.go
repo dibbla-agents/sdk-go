@@ -1,6 +1,7 @@
 package input_function
 
 import (
+	"context"
 	"fmt"
 	"github.com/dibbla-agents/sdk-go/internal/basefunction"
 	"github.com/dibbla-agents/sdk-go/internal/rpc"
@@ -45,7 +46,7 @@ func NewFunction(gs *state.GlobalState) basefunction.FunctionInterface {
 		FUNCTION_NAME,
 		FUNCTION_VERSION,
 		FUNCTION_DESCRIPTION,
-		func(inputs Inputs, eventState *types.EventMessage) (Outputs, error) {
+		func(_ context.Context, inputs Inputs, eventState *types.EventMessage) (Outputs, error) {
 			return function(inputs, eventState, gs.RpcClient)
 		},
 		[]string{},

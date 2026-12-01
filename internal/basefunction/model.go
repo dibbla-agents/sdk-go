@@ -2,6 +2,7 @@ package basefunction
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"github.com/dibbla-agents/sdk-go/internal/hash"
@@ -17,7 +18,9 @@ type FunctionInterface interface {
 	GetName() string
 	GetVersion() string
 	GetFunctionDefinition() FunctionDefinition
-	Execute(inputs *[]byte, eventState *types.EventMessage) (*[]byte, error)
+	// Execute runs the function. ctx is cancelled when the run the call
+	// belongs to is stopped (cancel_run); handlers that take a context get it.
+	Execute(ctx context.Context, inputs *[]byte, eventState *types.EventMessage) (*[]byte, error)
 	Serialize() ([]byte, error)
 }
 
@@ -286,7 +289,7 @@ func processArrayField(arrayType reflect.Type, path string, result map[string]in
 // Function is a generic function type that makes it easier to create new functions
 type Function[In any, Out any] struct {
 	BaseFunctionDefinition
-	Handler func(In, *types.EventMessage) (Out, error)
+	Handler func(context.Context, In, *types.EventMessage) (Out, error)
 	Cache   FunctionCache
 	TTL     time.Duration
 }
@@ -303,7 +306,7 @@ func NewFunction[In any, Out any](
 	name string,
 	version string,
 	description string,
-	handler func(In, *types.EventMessage) (Out, error),
+	handler func(context.Context, In, *types.EventMessage) (Out, error),
 	tags []string,
 ) *Function[In, Out] {
 	base := NewBaseFunctionDefinition(
@@ -333,7 +336,7 @@ func (f *Function[In, Out]) SetCacheTTL(ttl time.Duration) {
 }
 
 // Execute implements the FunctionInterface
-func (f *Function[In, Out]) Execute(inputs *[]byte, eventState *types.EventMessage) (*[]byte, error) {
+func (f *Function[In, Out]) Execute(ctx context.Context, inputs *[]byte, eventState *types.EventMessage) (*[]byte, error) {
 	// If cache is available and TTL != 0, try to get the cached result
 	if f.Cache != nil && f.TTL != 0 {
 		cacheKey := hash.Generate(*inputs, f.Name, f.Version)
@@ -370,7 +373,7 @@ func (f *Function[In, Out]) Execute(inputs *[]byte, eventState *types.EventMessa
 		return nil, fmt.Errorf("failed to unmarshal input: %w", err)
 	}
 
-	result, err := f.Handler(input, eventState)
+	result, err := f.Handler(ctx, input, eventState)
 	if err != nil {
 		return nil, fmt.Errorf("handler error: %w", err)
 	}

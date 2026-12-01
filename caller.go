@@ -139,11 +139,10 @@ func callerFromEvent(msg *types.EventMessage) Caller {
 
 // contextForEvent builds the context handed to a context-shaped handler.
 //
-// The base is context.Background(): the invocation path does not carry a
-// cancellable context today, so this context is never cancelled and has no
-// deadline. Handlers should still accept and propagate it — when the platform
-// starts sending a deadline, it arrives here and callers that already thread
-// ctx through their I/O get cancellation without changing a signature.
-func contextForEvent(msg *types.EventMessage) context.Context {
-	return ContextWithCaller(context.Background(), callerFromEvent(msg))
+// The base is the invocation's context, which is cancelled when the run the
+// call belongs to is stopped (cancel_run); the caller identity rides on it as
+// a value. Handlers should propagate it to their I/O so a stopped run stops
+// the work, not just the response.
+func contextForEvent(ctx context.Context, msg *types.EventMessage) context.Context {
+	return ContextWithCaller(ctx, callerFromEvent(msg))
 }

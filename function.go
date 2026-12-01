@@ -61,7 +61,7 @@ func (f *Function[In, Out]) Build(gs *state.GlobalState) basefunction.FunctionIn
 		f.name,
 		f.version,
 		f.description,
-		func(inputs In, eventState *types.EventMessage) (Out, error) {
+		func(_ context.Context, inputs In, eventState *types.EventMessage) (Out, error) {
 			// Call the user's handler with the global state for advanced use cases
 			return f.handler(inputs, eventState, gs)
 		},
@@ -113,9 +113,11 @@ func (f *SimpleFunction[In, Out]) WithHandler(handler func(In) (Out, error)) *Si
 // silently preferring one of two would make which code runs depend on call
 // order.
 //
-// The context is not cancellable today: the invocation path carries no
-// deadline, so it is a value carrier for now. Accepting it anyway is what lets
-// a deadline arrive later without changing this signature.
+// The context is cancelled when the workflow run this call belongs to is
+// stopped (the engine's cancel_run). Pass it to the I/O the handler performs
+// and return when it is done: Go cannot stop a goroutine from outside, so a
+// handler that ignores ctx runs to completion — its result is then dropped.
+// Handlers set with WithHandler get no context and always run to completion.
 func (f *SimpleFunction[In, Out]) WithContextHandler(handler func(context.Context, In) (Out, error)) *SimpleFunction[In, Out] {
 	f.contextHandler = handler
 	f.handler = nil
@@ -134,12 +136,12 @@ func (f *SimpleFunction[In, Out]) Build(gs *state.GlobalState) basefunction.Func
 		f.name,
 		f.version,
 		f.description,
-		func(inputs In, eventState *types.EventMessage) (Out, error) {
+		func(ctx context.Context, inputs In, eventState *types.EventMessage) (Out, error) {
 			switch {
 			case f.contextHandler != nil:
 				// The caller travels in the event's meta, outside the payload,
 				// so a caller cannot forge it by shaping its inputs.
-				return f.contextHandler(contextForEvent(eventState), inputs)
+				return f.contextHandler(contextForEvent(ctx, eventState), inputs)
 			case f.handler != nil:
 				// Simple handler ignores event state and global state
 				return f.handler(inputs)

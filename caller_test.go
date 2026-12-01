@@ -25,7 +25,7 @@ func TestCallerFromContext_absentWhenPlatformAssertedNothing(t *testing.T) {
 	}
 	for name, msg := range cases {
 		t.Run(name, func(t *testing.T) {
-			if c, ok := CallerFromContext(contextForEvent(msg)); ok {
+			if c, ok := CallerFromContext(contextForEvent(context.Background(), msg)); ok {
 				t.Fatalf("expected no caller, got %+v", c)
 			}
 		})
@@ -33,7 +33,7 @@ func TestCallerFromContext_absentWhenPlatformAssertedNothing(t *testing.T) {
 }
 
 func TestCallerFromContext_readsAssertedFields(t *testing.T) {
-	ctx := contextForEvent(eventWithMeta(map[string]any{
+	ctx := contextForEvent(context.Background(), eventWithMeta(map[string]any{
 		types.MetaKeyAssertedIdentity:  types.IdentityUserAuthenticated,
 		types.MetaKeyAssertedUserID:    "user-42",
 		types.MetaKeyAssertedUserEmail: "joakim@dibbla.com",
@@ -77,7 +77,7 @@ func TestCaller_IsUserRequiresBothIdentityAndSubject(t *testing.T) {
 func TestCallerFromContext_ignoresNonStringMeta(t *testing.T) {
 	// Meta is map[string]any over the wire, so a malformed or future-typed
 	// value must not panic a worker mid-invocation.
-	ctx := contextForEvent(eventWithMeta(map[string]any{
+	ctx := contextForEvent(context.Background(), eventWithMeta(map[string]any{
 		types.MetaKeyAssertedIdentity: types.IdentityUserAuthenticated,
 		types.MetaKeyAssertedUserID:   "user-42",
 		types.MetaKeyAssertedOrgRole:  42,
@@ -111,7 +111,7 @@ type callerOut struct {
 func execute(t *testing.T, fn basefunction.FunctionInterface, payload string, msg *types.EventMessage) (string, error) {
 	t.Helper()
 	in := []byte(payload)
-	out, err := fn.Execute(&in, msg)
+	out, err := fn.Execute(context.Background(), &in, msg)
 	if err != nil {
 		return "", err
 	}
@@ -223,7 +223,7 @@ func contains(s, sub string) bool {
 // the run are read, ok is true, IsWorkflowRunForUser is true and IsUser is
 // false — the person did not call the function directly.
 func TestCallerFromContext_workflowRunForAPerson(t *testing.T) {
-	c, ok := CallerFromContext(contextForEvent(eventWithMeta(map[string]any{
+	c, ok := CallerFromContext(contextForEvent(context.Background(), eventWithMeta(map[string]any{
 		types.MetaKeyAssertedIdentity:  types.IdentityWorkflowRunUser,
 		types.MetaKeyAssertedUserID:    "u-1",
 		types.MetaKeyAssertedUserEmail: "anna@example.com",
