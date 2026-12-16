@@ -303,6 +303,7 @@ purge := sdk.NewSimpleFunction[PurgeIn, PurgeOut]("purge", "1.0.0", "Delete a cu
 | `WithDestructive(bool)` | Whether it may delete or overwrite existing data. Declare `false` for a function that only adds or saves. | Destructive |
 | `WithIdempotent(bool)` | Whether calling it again with the same inputs has no further effect. | Not idempotent |
 | `WithOrgOnly(bool)` | Whether it reaches only your organization's own data, and nothing outside it (no third-party service, no internet). | Reaches outside |
+| `WithConfirm(bool)` | Whether the person must say yes before each call, even when it is not destructive (DIB-3294). | Only destructive calls ask |
 
 Only what you declare is sent. A function that declares nothing, including
 every function built with an SDK version before these setters, is treated as
@@ -310,6 +311,27 @@ destructive, not idempotent and reaching outside the organization, which is
 how every tool was marked before. The same declarations exist in
 `@dibbla/sdk-ts`. A declaration is a promise about your code: declare a
 function read-only only if it really changes nothing.
+
+#### Asking the person first (decision card)
+
+In Connector MCP a call that is destructive, or whose function declares
+nothing, is not run straight away: the assistant first shows the person a
+decision card with the function's name, a short summary of the arguments and
+the choices Run and Cancel, and the function runs only after Run. A
+function that is not destructive but should still never run unasked, such as
+sending a message or spending money, declares `WithConfirm(true)`:
+
+```go
+send := sdk.NewSimpleFunction[SendIn, SendOut]("send_invoice", "1.0.0", "Send an invoice to a customer").
+    WithDestructive(false).
+    WithConfirm(true).
+    WithHandler(sendHandler)
+```
+
+A read-only function never gets a card, and neither does one that declares
+`WithDestructive(false)` without `WithConfirm(true)`. An assistant without
+cards gets the choice as text and must call again with a one-time token,
+so the function still only runs after the person said yes.
 
 ### Describing the Connector
 
