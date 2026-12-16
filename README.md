@@ -279,6 +279,7 @@ function's inputs, so a caller cannot claim an identity it does not hold.
 | `user-authenticated` | A signed-in person called the function directly (platform MCP, API or CLI). | `IsUser()` |
 | `workflow-run-user` | The call was made within a workflow run a person triggered. `UserID`/`Email`/`Name` describe that person; `RunID`, `Workflow` and `Trigger` the run. | `IsWorkflowRunForUser()` |
 | `api-key` | A machine credential called directly; no person. | — |
+| `app` | An app deployed on Dibbla called as itself, directly or within a run it started (temporary, see below). `Name` is the app's alias; no `UserID`/`Email`. | `Identity == "app" && Name == "<alias>"` |
 | *(none — `ok` is false)* | No identity asserted, e.g. a run no person triggered. | — |
 
 `IsUser()` is true only for a person calling directly; a workflow run is not
@@ -286,6 +287,53 @@ one. Whether to act for the person behind a run is the function's own
 decision — reading on their behalf may be fine where writing is not — so check
 `IsWorkflowRunForUser()` explicitly rather than treating any populated
 `Caller` as a user.
+
+#### Calls from an app (temporary)
+
+> **Temporary.** Apps calling as themselves are switched on per organization
+> by Dibbla (`APP_PRINCIPAL_ORGS`) until service accounts replace it. Do not
+> build on it unless your organization has been switched on.
+
+An app deployed on Dibbla can call a function, or start a workflow whose
+steps call one, with its pod's identity token instead of a person's API key.
+The function then sees:
+
+| Field | Value |
+|---|---|
+| `Identity` | `"app"` (no constant in this version; compare the string) |
+| `Name` | the app's alias, e.g. `haja-slack-dev` |
+| `OrgID` | the organization |
+| `OrgRole` | `viewer` |
+| `UserID`, `Email` | empty |
+| `RunID`, `Workflow` | set when the call is made within the app's run |
+| `Trigger` | `"app"` within the app's run |
+| `IsUser()`, `IsWorkflowRunForUser()` | `false` |
+
+**Its own Connector skips the role.** An app is let in to the Connector it
+publishes itself (`mcp:` in its `dibbla.yaml`) whatever a function's
+`min_role` is, whether or not the function is exposed, and whatever the
+Connector's access list says — the app runs that code already. A function can
+therefore stay `admin`-only for people and still be called by its own app.
+Other apps' Connectors stay closed to it.
+
+**Accepting calls from one app only.** Only the platform sets `Identity` and
+`Name`, so this check can be trusted:
+
+```go
+caller, ok := sdk.CallerFromContext(ctx)
+if !ok || caller.Identity != "app" || caller.Name != "haja-slack-dev" {
+    return Output{}, fmt.Errorf("only the haja-slack-dev app may call this")
+}
+```
+
+Check the alias, not just `Identity`: any app in the organization that can
+reach the function carries `Identity "app"`.
+
+**Why not `X-On-Behalf-Of`.** The app may send `X-On-Behalf-Of` to say whom
+it acts for (a Slack user id, say). The platform does not verify that value —
+anyone, a person's API key included, can send the header — so it is an audit
+tag shown in the invocation log and on the run, never part of `Caller`. Do
+not use it to decide who may call a function; use `Identity` and `Name`.
 
 ### Stopping a Workflow Run
 
