@@ -16,16 +16,18 @@ import (
 )
 
 type GlobalState struct {
-	GrpcCache        *grpccache.Client
-	GrpcStore        *grpcstore.Client
-	OAuth            *oauth.Client
-	ServerName       string
-	Functions        *maps.SafeFunctionMap[string, basefunction.FunctionInterface]
-	ResponseHandlers *maps.SafeFunctionMap[string, chan *[]byte]
-	RpcClient        *rpc.RpcClient
-	ExecutionState   *maps.SafeFunctionMap[string, any]
-	WorkflowComm     communication.WorkflowCommunicator
-	Dispatcher       *dispatcher.Dispatcher
+	GrpcCache  *grpccache.Client
+	GrpcStore  *grpcstore.Client
+	OAuth      *oauth.Client
+	ServerName string
+	// ServerDescription is sent with the function list (DIB-3292).
+	ServerDescription string
+	Functions         *maps.SafeFunctionMap[string, basefunction.FunctionInterface]
+	ResponseHandlers  *maps.SafeFunctionMap[string, chan *[]byte]
+	RpcClient         *rpc.RpcClient
+	ExecutionState    *maps.SafeFunctionMap[string, any]
+	WorkflowComm      communication.WorkflowCommunicator
+	Dispatcher        *dispatcher.Dispatcher
 	// CapabilityProviders holds the provider definitions announced to the
 	// workflow server alongside functions. Populated once during
 	// Server.Start() before handlers activate; read-only afterwards.

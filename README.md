@@ -84,6 +84,7 @@ func main() {
 | Variable              | Default              | Description                                    |
 | --------------------- | -------------------- | ---------------------------------------------- |
 | `SERVER_NAME`         | `codex-go-worker`    | Unique identifier for this worker              |
+| `SERVER_DESCRIPTION`  | _(empty)_            | What the whole Connector is for, shown in the assistant; see [Describing the Connector](#describing-the-connector) |
 | `GRPC_SERVER_ADDRESS` | _(the platform's, else `grpc.dibbla.com:443`)_ | Address of the workflow server (the proxy gRPC endpoint). Not needed on the Dibbla platform — set it only to reach a different server on purpose (local development: `localhost:50051`) |
 | `SERVER_API_TOKEN`    | _(empty)_            | Your Dibbla API token (`ak_…`, created in the console) — only needed for local development |
 | `DIBBLA_IDENTITY_TOKEN_FILE` | _(platform-set)_ | Path to the workload-identity token; the Dibbla platform injects this automatically |
@@ -307,6 +308,26 @@ destructive, not idempotent and reaching outside the organization, so the
 assistant asks before every call. The same declarations exist in
 `@dibbla/sdk-ts`. A declaration is a promise about your code: declare a
 function read-only only if it really changes nothing.
+
+### Describing the Connector
+
+Give the worker a sentence or two about what the whole Connector is for, and
+for whom (DIB-3292):
+
+```go
+server, err := sdk.New(
+	sdk.WithServerName("acme-crm"),
+	sdk.WithServerDescription("Customers and support tickets for the Acme sales team."),
+)
+```
+
+or `SERVER_DESCRIPTION` in the environment (the option wins). Dibbla shows it
+as the Connector's description, for example to an assistant connected to the
+Connector's MCP address, next to the name and the app icon. Write it for a
+person choosing a Connector, not as instructions to a model: the assistant is
+told it is the Connector owner's text. At most 1000 characters are kept.
+Without one, Dibbla uses the sentences every function's description opens
+with, if they share any.
 
 ### Who Is Calling (`Caller`)
 
