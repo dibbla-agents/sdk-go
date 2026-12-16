@@ -32,6 +32,33 @@ type FunctionDefinition struct {
 	OutputsType string   `json:"outputs_type"`
 	Server      string   `json:"server"`
 	Tags        []string `json:"tags"`
+	// Annotations is what the function says about its own effect (DIB-3290).
+	// nil — the function declared nothing — is left off the wire, so a
+	// function that declares nothing registers exactly as before.
+	Annotations *Annotations `json:"annotations,omitempty"`
+}
+
+// Annotations carries only what the function declared: a nil field was not
+// declared and is left off the wire, and the platform then assumes the
+// cautious value (see the conformance PROFILE.md). That is why the fields are
+// pointers — "not declared" and "declared false" mean different things for
+// destructive.
+type Annotations struct {
+	// ReadOnly: the function changes nothing.
+	ReadOnly *bool `json:"read_only,omitempty"`
+	// Destructive: the function may delete or overwrite. Ignored when
+	// ReadOnly is true.
+	Destructive *bool `json:"destructive,omitempty"`
+	// Idempotent: calling it again with the same inputs has no further effect.
+	Idempotent *bool `json:"idempotent,omitempty"`
+	// OrgOnly: the function reaches only the organization's own data, nothing
+	// outside it.
+	OrgOnly *bool `json:"org_only,omitempty"`
+}
+
+// IsZero reports whether nothing was declared.
+func (a *Annotations) IsZero() bool {
+	return a == nil || (a.ReadOnly == nil && a.Destructive == nil && a.Idempotent == nil && a.OrgOnly == nil)
 }
 
 type BaseFunctionDefinition struct {
@@ -69,6 +96,16 @@ func NewBaseFunctionDefinition(name, version, description string, inputType, out
 
 // SetServer allows injecting server name after construction
 func (b *BaseFunctionDefinition) SetServer(name string) { b.Server = name }
+
+// SetAnnotations records what the function declared about its effect. An
+// empty declaration is stored as nil so it stays off the wire.
+func (b *BaseFunctionDefinition) SetAnnotations(a Annotations) {
+	if a.IsZero() {
+		b.Annotations = nil
+		return
+	}
+	b.Annotations = &a
+}
 
 func (b *BaseFunctionDefinition) GetName() string {
 	return b.Name

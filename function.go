@@ -23,6 +23,7 @@ type Function[In any, Out any] struct {
 	handler     func(In, *types.EventMessage, *state.GlobalState) (Out, error)
 	tags        []string
 	ttl         time.Duration
+	annotations basefunction.Annotations
 }
 
 // NewFunction creates a new function builder with the specified name, version, and description
@@ -73,6 +74,7 @@ func (f *Function[In, Out]) Build(gs *state.GlobalState) basefunction.FunctionIn
 	case interface{ SetCacheTTL(time.Duration) }:
 		fn.SetCacheTTL(f.ttl)
 	}
+	bf.SetAnnotations(f.annotations)
 
 	return bf
 }
@@ -85,6 +87,7 @@ type SimpleFunction[In any, Out any] struct {
 	handler        func(In) (Out, error)
 	contextHandler func(context.Context, In) (Out, error)
 	tags           []string
+	annotations    basefunction.Annotations
 }
 
 // NewSimpleFunction creates a function builder for simple input->output transformations
@@ -132,7 +135,7 @@ func (f *SimpleFunction[In, Out]) WithTags(tags ...string) *SimpleFunction[In, O
 
 // Build creates the actual function implementation
 func (f *SimpleFunction[In, Out]) Build(gs *state.GlobalState) basefunction.FunctionInterface {
-	return basefunction.NewFunction(
+	bf := basefunction.NewFunction(
 		f.name,
 		f.version,
 		f.description,
@@ -155,4 +158,70 @@ func (f *SimpleFunction[In, Out]) Build(gs *state.GlobalState) basefunction.Func
 		},
 		f.tags,
 	)
+	bf.SetAnnotations(f.annotations)
+	return bf
+}
+
+// --- annotations (DIB-3290) ---------------------------------------------------
+//
+// A function can say what a call does, so an assistant can run a read without
+// asking and still ask before a delete. Each setter declares one fact; what
+// is not declared is not sent, and the platform assumes the cautious value:
+// not read-only, destructive, not idempotent, reaching outside the
+// organization. A function that declares nothing is treated exactly as
+// before these setters existed.
+
+func boolRef(v bool) *bool { return &v }
+
+// WithReadOnly declares whether the function only reads. A read-only function
+// is neither destructive nor has any effect to repeat.
+func (f *Function[In, Out]) WithReadOnly(v bool) *Function[In, Out] {
+	f.annotations.ReadOnly = boolRef(v)
+	return f
+}
+
+// WithDestructive declares whether the function may delete or overwrite
+// existing data. Declare false for a function that only adds. Ignored when
+// the function is read-only.
+func (f *Function[In, Out]) WithDestructive(v bool) *Function[In, Out] {
+	f.annotations.Destructive = boolRef(v)
+	return f
+}
+
+// WithIdempotent declares whether calling the function again with the same
+// inputs has no further effect.
+func (f *Function[In, Out]) WithIdempotent(v bool) *Function[In, Out] {
+	f.annotations.Idempotent = boolRef(v)
+	return f
+}
+
+// WithOrgOnly declares whether the function reaches only the organization's
+// own data, and nothing outside it (no third-party service, no internet).
+func (f *Function[In, Out]) WithOrgOnly(v bool) *Function[In, Out] {
+	f.annotations.OrgOnly = boolRef(v)
+	return f
+}
+
+// WithReadOnly: see Function.WithReadOnly.
+func (f *SimpleFunction[In, Out]) WithReadOnly(v bool) *SimpleFunction[In, Out] {
+	f.annotations.ReadOnly = boolRef(v)
+	return f
+}
+
+// WithDestructive: see Function.WithDestructive.
+func (f *SimpleFunction[In, Out]) WithDestructive(v bool) *SimpleFunction[In, Out] {
+	f.annotations.Destructive = boolRef(v)
+	return f
+}
+
+// WithIdempotent: see Function.WithIdempotent.
+func (f *SimpleFunction[In, Out]) WithIdempotent(v bool) *SimpleFunction[In, Out] {
+	f.annotations.Idempotent = boolRef(v)
+	return f
+}
+
+// WithOrgOnly: see Function.WithOrgOnly.
+func (f *SimpleFunction[In, Out]) WithOrgOnly(v bool) *SimpleFunction[In, Out] {
+	f.annotations.OrgOnly = boolRef(v)
+	return f
 }
