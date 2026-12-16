@@ -267,6 +267,47 @@ fn := sdk.NewFunction[Input, Output](name, version, description)
     .WithCacheTTL(5 * time.Minute)
 ```
 
+### What a Function Does (annotations)
+
+A function can declare what a call does. When the function is served through
+Connector MCP, assistants such as Claude Code and Codex use this to decide
+whether to ask before running it: a read-only function runs without an
+approval prompt, a destructive one still asks.
+
+```go
+// Reads only, and only the organization's own data.
+lookup := sdk.NewSimpleFunction[LookupIn, LookupOut]("lookup", "1.0.0", "Look up a customer").
+    WithReadOnly(true).
+    WithOrgOnly(true).
+    WithHandler(lookupHandler)
+
+// Writes, but the same inputs twice give the same result, and nothing is lost.
+upsert := sdk.NewSimpleFunction[UpsertIn, UpsertOut]("upsert", "1.0.0", "Save a customer").
+    WithIdempotent(true).
+    WithDestructive(false).
+    WithOrgOnly(true).
+    WithHandler(upsertHandler)
+
+// Deletes.
+purge := sdk.NewSimpleFunction[PurgeIn, PurgeOut]("purge", "1.0.0", "Delete a customer").
+    WithDestructive(true).
+    WithHandler(purgeHandler)
+```
+
+| Setter | Declares | When not declared |
+|---|---|---|
+| `WithReadOnly(true)` | The function changes nothing. Destructive and idempotent are then ignored. | Not read-only |
+| `WithDestructive(bool)` | Whether it may delete or overwrite existing data. Declare `false` for a function that only adds or saves. | Destructive |
+| `WithIdempotent(bool)` | Whether calling it again with the same inputs has no further effect. | Not idempotent |
+| `WithOrgOnly(bool)` | Whether it reaches only your organization's own data, and nothing outside it (no third-party service, no internet). | Reaches outside |
+
+Only what you declare is sent. A function that declares nothing, including
+every function built with an SDK version before these setters, is treated as
+destructive, not idempotent and reaching outside the organization, so the
+assistant asks before every call. The same declarations exist in
+`@dibbla/sdk-ts`. A declaration is a promise about your code: declare a
+function read-only only if it really changes nothing.
+
 ### Who Is Calling (`Caller`)
 
 A function built with `WithContextHandler` can ask who the platform says is
