@@ -164,8 +164,8 @@ func (f *SimpleFunction[In, Out]) Build(gs *state.GlobalState) basefunction.Func
 
 // --- annotations (DIB-3290) ---------------------------------------------------
 //
-// A function can say what a call does, so an assistant can run a read without
-// asking and still ask before a delete. Each setter declares one fact; what
+// A function can say what a call does. Connector MCP marks each tool with it,
+// and a client that uses the marking can run a read without asking. Each setter declares one fact; what
 // is not declared is not sent, and the platform assumes the cautious value:
 // not read-only, destructive, not idempotent, reaching outside the
 // organization. A function that declares nothing is treated exactly as
