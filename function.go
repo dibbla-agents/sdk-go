@@ -225,3 +225,20 @@ func (f *SimpleFunction[In, Out]) WithOrgOnly(v bool) *SimpleFunction[In, Out] {
 	f.annotations.OrgOnly = boolRef(v)
 	return f
 }
+
+// WithConfirm declares that the person must say yes before each call runs
+// (DIB-3294). Use it for a call that is not destructive but should still not
+// happen unasked, such as sending a message or spending money. In Connector
+// MCP the assistant then shows a decision card (Run or Cancel) before the
+// call. A destructive function, and one that declares nothing, gets the card
+// without it.
+func (f *Function[In, Out]) WithConfirm(v bool) *Function[In, Out] {
+	f.annotations.Confirm = boolRef(v)
+	return f
+}
+
+// WithConfirm: see Function.WithConfirm.
+func (f *SimpleFunction[In, Out]) WithConfirm(v bool) *SimpleFunction[In, Out] {
+	f.annotations.Confirm = boolRef(v)
+	return f
+}

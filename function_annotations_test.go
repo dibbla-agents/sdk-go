@@ -47,6 +47,10 @@ func TestAnnotationsCarryOnlyWhatWasDeclared(t *testing.T) {
 			map[string]any{"idempotent": true, "destructive": false, "org_only": true}},
 		{"destructive", NewSimpleFunction[annIn, annIn]("purge", "1.0.0", "d").WithDestructive(true),
 			map[string]any{"destructive": true}},
+		{"confirm", NewSimpleFunction[annIn, annIn]("send", "1.0.0", "d").WithConfirm(true).WithDestructive(false),
+			map[string]any{"confirm": true, "destructive": false}},
+		{"confirm only", NewFunction[annIn, annIn]("send", "1.0.0", "d").WithConfirm(true),
+			map[string]any{"confirm": true}},
 	}
 	for _, c := range cases {
 		got, ok := definitionJSON(t, c.fb)["annotations"].(map[string]any)

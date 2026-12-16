@@ -54,11 +54,15 @@ type Annotations struct {
 	// OrgOnly: the function reaches only the organization's own data, nothing
 	// outside it.
 	OrgOnly *bool `json:"org_only,omitempty"`
+	// Confirm: the person must say yes before each call runs, even when the
+	// function is not destructive (DIB-3294). Connector MCP then shows a
+	// decision card first. A destructive function gets one either way.
+	Confirm *bool `json:"confirm,omitempty"`
 }
 
 // IsZero reports whether nothing was declared.
 func (a *Annotations) IsZero() bool {
-	return a == nil || (a.ReadOnly == nil && a.Destructive == nil && a.Idempotent == nil && a.OrgOnly == nil)
+	return a == nil || (a.ReadOnly == nil && a.Destructive == nil && a.Idempotent == nil && a.OrgOnly == nil && a.Confirm == nil)
 }
 
 type BaseFunctionDefinition struct {
