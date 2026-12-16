@@ -115,6 +115,7 @@ func (s *Server) initializeGlobalState() error {
 
 	// Set up RPC client after global state is created to avoid import cycles
 	s.globalState = globalState
+	s.globalState.ServerDescription = s.config.ServerDescription
 	s.globalState.RpcClient = rpc.NewRpcClientWithCommunicator(globalState.WorkflowComm)
 
 	// Initialize dispatcher with configured buffer and concurrency

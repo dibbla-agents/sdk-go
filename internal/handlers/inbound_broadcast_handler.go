@@ -35,7 +35,7 @@ func HandleListFunctions(gs *state.GlobalState, fs *state.EventState) {
 		Server:        gs.ServerName,
 		Event:         types.EventResponseListFunctions,
 		Text:          "List of functions",
-		Meta:          nil,
+		Meta:          listFunctionsMeta(gs),
 		Payload:       &payload,
 		CorrelationID: fs.CorrelationID,
 	}
@@ -43,6 +43,20 @@ func HandleListFunctions(gs *state.GlobalState, fs *state.EventState) {
 	if err := gs.WorkflowComm.SendEvent(&event); err != nil {
 		log.Printf("Failed to send list functions response: %v", err)
 	}
+}
+
+// MetaKeyServerDescription carries the server's own description on
+// response_list_functions (DIB-3292). An engine that predates it ignores it.
+const MetaKeyServerDescription = "server_description"
+
+// listFunctionsMeta is the function list's meta: the server's description
+// when it has one, else none, so a worker without one sends what it always
+// did.
+func listFunctionsMeta(gs *state.GlobalState) *map[string]any {
+	if gs.ServerDescription == "" {
+		return nil
+	}
+	return &map[string]any{MetaKeyServerDescription: gs.ServerDescription}
 }
 
 // HandleListCapabilityProviders announces the worker's registered capability

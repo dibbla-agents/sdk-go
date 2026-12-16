@@ -9,8 +9,14 @@ import (
 
 // Config holds the configuration for the SDK server
 type Config struct {
-	ServerName   string
-	CodexEnvPath string
+	ServerName string
+	// ServerDescription says what the whole server is for, in a sentence or
+	// two (DIB-3292). Optional. The platform shows it as the Connector's
+	// description, for example in the instructions an assistant gets from the
+	// Connector's MCP address; at most 1000 characters are kept. Precedence:
+	// WithServerDescription, then SERVER_DESCRIPTION.
+	ServerDescription string
+	CodexEnvPath      string
 
 	// Communication configuration
 	CommunicationMode string // will be forced to "grpc"
@@ -66,6 +72,7 @@ type Option func(*Config)
 // defaultConfig returns the default configuration, reading from environment variables
 func defaultConfig() *Config {
 	serverName := getEnvWithDefault("SERVER_NAME", "codex-go-worker")
+	serverDescription := getEnvWithDefault("SERVER_DESCRIPTION", "")
 	codexEnvPath := getEnvWithDefault("CODEX_ENV_PATH", "")
 	communicationMode := getEnvWithDefault("COMMUNICATION_MODE", "grpc")
 	// GRPC_SERVER_ADDRESS, else the platform's DIBBLA_GRPC_SERVER_ADDRESS,
@@ -100,6 +107,7 @@ func defaultConfig() *Config {
 
 	return &Config{
 		ServerName:                 serverName,
+		ServerDescription:          serverDescription,
 		CodexEnvPath:               codexEnvPath,
 		CommunicationMode:          communicationMode,
 		GrpcServerAddress:          endpoint.Address,
@@ -146,6 +154,14 @@ func (c *Config) chooseGrpcServerAddress(address string) {
 // WithServerName sets the server name
 func WithServerName(name string) Option {
 	return func(c *Config) { c.ServerName = name }
+}
+
+// WithServerDescription says what the whole server is for (DIB-3292): the
+// Connector's own description, shown in the user's assistant. Write it for a
+// person choosing a Connector — what it does and for whom — not as
+// instructions to a model. Optional; at most 1000 characters are kept.
+func WithServerDescription(description string) Option {
+	return func(c *Config) { c.ServerDescription = description }
 }
 
 // Redis configuration removed (gRPC-only)
