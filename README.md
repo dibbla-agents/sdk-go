@@ -311,10 +311,11 @@ The function then sees:
 
 **Its own Connector skips the role.** An app is let in to the Connector it
 publishes itself (`mcp:` in its `dibbla.yaml`) whatever a function's
-`min_role` is, whether or not the function is exposed, and whatever the
-Connector's access list says — the app runs that code already. A function can
-therefore stay `admin`-only for people and still be called by its own app.
-Other apps' Connectors stay closed to it.
+`min_role` is and whatever the Connector's access list says — the app runs
+that code already. Called directly, the function must still be exposed and
+enabled by an admin; within a run the app started, no exposure is needed (as
+for every run). So expose a function for `admin` only: viewers cannot reach
+it, and its own app still can. Other apps' Connectors stay closed to it.
 
 **Accepting calls from one app only.** Only the platform sets `Identity` and
 `Name`, so this check can be trusted:
